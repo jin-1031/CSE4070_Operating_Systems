@@ -1,0 +1,10 @@
+# Pintos build outputs
+**/build/
+*.o
+*.d
+
+# Temporary files
+*~
+*.swp
+.DS_Store
+Thumbs.db
