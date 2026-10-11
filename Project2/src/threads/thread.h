@@ -5,6 +5,7 @@
 #include <list.h>
 #include <stdint.h>
 #include "threads/synch.h"
+#include "threads/fixed-point.h"
 
 struct file;
 
@@ -108,10 +109,20 @@ struct thread
     char name[16];                      /* Name (for debugging purposes). */
     uint8_t *stack;                     /* Saved stack pointer. */
     int priority;                       /* Priority. */
+    int base_priority;                  /* Explicitly configured priority. */
+    int donated_priority;               /* Highest incoming lock donation. */
+    int aging_bonus;                    /* READY ticks, saturated at PRI_MAX. */
+    int nice;                           /* BSD niceness, inherited at creation. */
+    fixed_t recent_cpu;                 /* BSD CPU estimate in signed 17.14. */
+    struct lock *waiting_lock;          /* Lock currently being acquired. */
     struct list_elem allelem;           /* List element for all threads list. */
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
+
+    /* Owned by devices/timer.c while blocked in timer_sleep(). */
+    int64_t wake_tick;                  /* Earliest tick to become ready. */
+    struct list_elem sleep_elem;        /* Separate from ready/semaphore elem. */
 
     #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -130,10 +141,13 @@ struct thread
     unsigned magic;                     /* Detects stack overflow. */
   };
 
-/* If false (default), use round-robin scheduler.
+/* If false (default), use priority scheduling.
    If true, use multi-level feedback queue scheduler.
-   Controlled by kernel command-line option "-o mlfqs". */
+   Controlled by kernel command-line option "-mlfqs". */
 extern bool thread_mlfqs;
+
+/* Enable READY-tick aging with the kernel option "-aging". */
+extern bool thread_prior_aging;
 
 void thread_init (void);
 void thread_start (void);
@@ -160,6 +174,11 @@ void thread_foreach (thread_action_func *, void *);
 
 int thread_get_priority (void);
 void thread_set_priority (int);
+
+bool thread_priority_less (const struct list_elem *,
+                           const struct list_elem *, void *);
+void thread_check_preemption (void);
+void thread_refresh_priorities (void);
 
 int thread_get_nice (void);
 void thread_set_nice (int);
