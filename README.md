@@ -4,9 +4,10 @@
 | --- | --- | --- |
 | [Project 1 · User Programs](Project1/README.md) | 인자 전달, 시스템 콜, 프로세스 동기화 | [Project1/src](Project1/src) |
 | [Project 2 · Threads](Project2/README.md) | Alarm Clock, 우선순위 스케줄링, Priority Donation, MLFQS | [Project2/src](Project2/src) |
+| [Project 3 · Virtual Memory](Project3/README.md) | 지연 적재, 스택 확장, 페이지 교체, 스왑, 메모리 매핑 | [Project3/src](Project3/src) |
 | [Project 4 · File System](Project4/README.md) | 파일 확장, 하위 디렉터리, 버퍼 캐시 및 동기화 | [Project4/src](Project4/src) |
 
-각 프로젝트는 해당 시점의 Pintos 소스를 독립적으로 포함한다. Project 3의 가상 메모리 코드는 [Project4/src/vm](Project4/src/vm)에서 확인할 수 있다.
+각 프로젝트는 해당 시점의 Pintos 소스를 독립적으로 포함한다. Project 3과 Project 4는 각 제출 시점의 소스이므로 파일 시스템 통합 전후의 가상 메모리 코드를 각각 확인할 수 있다.
 
 ## Project 2 개발 기록
 
