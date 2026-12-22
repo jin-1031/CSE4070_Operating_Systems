@@ -1,24 +1,14 @@
-# CSE4070 Operating Systems — Pintos Project #2
+# CSE4070 Operating Systems — Pintos
 
-Project #1의 User Program 최종 제출 코드(`f984020`)를 기반으로 Project #2를 개발하는 저장소입니다. 작업 브랜치는 `project2`이며, Pintos 소스는 `Project2/src`에 있습니다.
+| 프로젝트 | 주요 구현 | 소스 |
+| --- | --- | --- |
+| [Project 1 · User Programs](Project1/README.md) | 인자 전달, 시스템 콜, 프로세스 동기화 | [Project1/src](Project1/src) |
+| [Project 2 · Threads](Project2/README.md) | Alarm Clock, 우선순위 스케줄링, Priority Donation, MLFQS | [Project2/src](Project2/src) |
+| [Project 4 · File System](Project4/README.md) | 파일 확장, 하위 디렉터리, 버퍼 캐시 및 동기화 | [Project4/src](Project4/src) |
 
-## 디렉터리 구조
+각 프로젝트는 해당 시점의 Pintos 소스를 독립적으로 포함한다. Project 3의 가상 메모리 코드는 [Project4/src/vm](Project4/src/vm)에서 확인할 수 있다.
 
-```text
-Repository/
-├── .gitignore
-├── README.md
-└── Project2/
-    ├── README.md
-    ├── AUTHORS
-    ├── LICENSE
-    ├── Makefile
-    └── src/
-```
-
-`AUTHORS`와 `LICENSE`는 기존 배포 정보로 유지합니다. Pintos 내부 디렉터리와 파일 이름도 유지합니다.
-
-## 개발 상태
+## Project 2 개발 기록
 
 - Repository 구조와 문서를 Project #2 기준으로 정리했습니다.
 - Alarm Clock의 Block/Wake-up, Priority Scheduling, 다중·중첩 Priority Donation, Priority Aging을 구현했습니다.
