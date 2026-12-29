@@ -1,88 +1,57 @@
-# Pintos Project 1 - User Program
+# Pintos Project 1 — User Programs
 
-## 프로젝트 개요
+[전체 프로젝트](../README.md) · [소스 코드](src) · [테스트](src/tests/userprog)
 
-교육용 운영체제 Pintos에서 사용자 프로그램 실행을 지원하기 위한 User Program 기능을 구현했습니다.
+## 개요
 
-## 주요 구현 내용
+사용자 프로그램을 실행하고 시스템 콜을 통해 커널의 프로세스 관리와 파일 기능을 사용할 수 있도록 구현했다. 부모가 자식의 실행 결과를 확인하는 시점과 자식의 자원이 해제되는 시점을 분리했다.
 
-### Argument Passing
-- command line을 argument 단위로 분리
-- user stack에 argument 문자열과 pointer 배치
-- stack alignment 처리
-- argc, argv, fake return address 구성
+## 주요 구현
 
-### User Memory Access
-- system call을 통해 전달되는 user address 검증
-- NULL pointer, unmapped address, kernel address 접근 방지
-- `is_user_vaddr()`와 `pagedir_get_page()`를 이용한 address validation
+| 기능 | 동작 | 주요 코드 |
+| --- | --- | --- |
+| 인자 전달 | 명령행을 분리해 사용자 스택에 문자열과 포인터를 배치하고 정렬을 맞춘 뒤 `argv`, `argc`, 반환 주소를 구성한다. | [process.c](src/userprog/process.c) |
+| 프로세스 제어 | `halt`, `exit`, `exec`, `wait`를 처리하고 부모와 자식 간에 적재 결과와 종료 상태를 전달한다. | [process.c](src/userprog/process.c), [thread.h](src/threads/thread.h) |
+| 사용자 메모리 | `is_user_vaddr()`와 `pagedir_get_page()`로 사용자 주소 범위와 매핑 여부를 검사한다. | [syscall.c](src/userprog/syscall.c) |
+| 파일 관리 | 표준 입력과 출력에 0과 1을 사용한다. 일반 파일은 프로세스별 디스크립터로 관리하며 종료 시 정리한다. | [syscall.c](src/userprog/syscall.c) |
+| 추가 시스템 콜 | `fibonacci`와 `max_of_four_int`를 추가하고 네 인자를 전달하는 `syscall4`를 구현했다. | [사용자 라이브러리](src/lib/user/syscall.c) |
 
-### File Descriptor
-- process별 file descriptor table 구현
-- stdin(0), stdout(1), 일반 file descriptor 관리
-- process 종료 시 열린 file 정리
+파일 시스템 콜은 `create`, `remove`, `open`, `filesize`, `read`, `write`, `seek`, `tell`, `close`를 지원한다. 파일 시스템 접근은 잠금으로 보호하며, 실행 중인 파일의 쓰기 제한은 프로세스가 종료될 때 해제한다.
 
-### System Calls
-다음 system call을 구현했습니다.
+## 문제 해결
 
-- halt
-- exit
-- exec
-- wait
-- create
-- remove
-- open
-- filesize
-- read
-- write
-- seek
-- tell
-- close
+### 자식이 먼저 종료되면 부모는 어디서 종료 상태를 읽는가?
 
-### Process Synchronization
-부모와 자식 process 사이에서 공유해야 하는 정보를 `child_info` 구조체로 관리했습니다.
+자식의 스레드 구조체에만 종료 상태를 저장하면 부모가 `wait()`를 호출하기 전에 그 정보가 사라질 수 있다. 두 프로세스가 공유하는 정보를 `child_info`로 분리하고, 부모가 확인하는 두 사건에 각각 세마포어를 연결했다.
 
-- `load_sema`: 자식의 executable load 완료 동기화
-- `wait_sema`: 자식 process 종료 동기화
+| 부모의 호출 | 기다리는 사건 | 동기화 수단 |
+| --- | --- | --- |
+| `exec()` | 자식의 실행 파일 적재 성공 여부가 결정됨 | `load_sema` |
+| `wait()` | 자식이 종료 상태를 기록하고 종료를 알림 | `wait_sema` |
 
-### Filesystem Synchronization
-filesystem 관련 system call의 공유 자원 접근을 lock으로 보호했습니다.
+자식이 먼저 종료해도 부모는 남아 있는 공유 정보에서 종료 상태를 읽을 수 있다.
 
-실행 중인 executable에 대해서는 write를 제한하고 process 종료 시 제한을 해제하도록 구현했습니다.
+## 검증 결과
 
-### Additional System Calls
-다음 두 system call을 추가했습니다.
+[User Programs 테스트](src/tests/userprog)에서 **80개 중 80개**를 통과했다.
 
-- `fibonacci(int n)`
-- `max_of_four_int(int a, int b, int c, int d)`
+추가 시스템 콜은 아래 입력으로 확인했다. 첫 번째 결과는 10번째 피보나치 수이고 두 번째는 네 입력값 중 최댓값이다.
 
-4개의 argument를 전달하기 위한 `syscall4` interface도 추가했습니다.
+```text
+additional 10 20 62 40
+55 62
+additional: exit(0)
+```
 
-## 테스트 결과
+## 빌드 및 테스트
 
-전체 Pintos Project 1 테스트:
+32비트 x86 빌드 환경과 QEMU, Pintos 도구가 준비된 Linux 환경에서 저장소 루트를 기준으로 실행한다.
 
-    All 80 tests passed.
+```bash
+export PATH="$PWD/Project1/src/utils:$PATH"
+make -C Project1/src/examples
+make -C Project1/src/userprog
+make -C Project1/src/userprog -j1 check
+```
 
-Additional System Call:
-
-    additional 10 20 62 40
-    55 62
-    additional: exit(0)
-
-## 주요 문제 해결
-
-`exec()`와 `wait()` 구현 과정에서 자식 process가 먼저 종료된 후 부모가 자식 thread 정보를 참조할 수 있는 문제가 있었습니다.
-
-부모와 자식이 공유해야 하는 상태를 thread 자체와 분리하여 `child_info` 구조체에서 관리하고, semaphore를 이용해 load 완료와 process 종료 시점을 동기화하도록 변경했습니다.
-
-또한 system call에서 잘못된 user pointer가 kernel에 전달될 수 있으므로 공통 address validation 로직을 구성하여 잘못된 memory access가 kernel 동작에 영향을 주지 않도록 처리했습니다.
-
-## 배운 점
-
-- User mode와 Kernel mode 사이의 System Call 동작 과정
-- Virtual Memory 기반 User Address 검증
-- Process 생성과 종료 과정의 생명주기 관리
-- File Descriptor를 통한 파일 추상화
-- Lock과 Semaphore를 이용한 동기화
-- 공유 상태와 객체의 생명주기를 고려한 자료구조 설계
+개별 결과는 `Project1/src/userprog/build/results`에서 확인한다.

@@ -1,50 +1,63 @@
-# Pintos Project #2
+# Pintos Project 2 — Threads
 
-## 기반 코드와 작업 범위
+[전체 프로젝트](../README.md) · [소스 코드](src) · [테스트](src/tests/threads)
 
-Project #1의 User Program 최종 제출 코드(`f984020`)를 기반으로 Alarm Clock, Priority Scheduling, Priority Donation, Priority Aging, BSD/MLFQS를 구현했습니다.
+## 개요
 
-기존 Argument Passing, User Address 검증, File Descriptor 관리, System Call, 부모·자식 Process 동기화 및 추가 System Call 구현은 소스에 유지되어 있습니다. Project #2 구현 과정에서 User Program과 File System 구현은 변경하지 않았습니다.
+[Project 1](../Project1/README.md)의 제출 코드(`f984020`)를 기반으로 스레드의 대기와 실행 순서를 제어하는 스케줄러를 구현했다. 사용자 프로그램과 파일 시스템 구현은 유지했다.
 
-## 현재 구현 상태
+## 주요 구현
 
-| 항목 | 상태 |
-|---|---|
-| Alarm Clock | Wake-up Tick으로 정렬한 Sleep List와 원자적인 Block/Wake-up |
-| Priority Scheduling | 최고 유효 Priority 선택, 동률 FIFO, 안전한 선점 |
-| Priority Donation | Lock 대기 관계로 다중·중첩 전달 및 해제 후 복원 |
-| Priority Aging | `-aging`에서 READY 대기 Tick당 보너스 1 증가, 유효 Priority 상한 63, RUNNING 전환 후 보너스 초기화 |
-| BSD/MLFQS | `-mlfqs`에서 Nice·Recent CPU·Load Average 계산, 매초 CPU 감쇠와 매 4 Tick Priority 갱신 |
-| Fixed-point Arithmetic | Signed 17.14, 부호별 반올림, 64비트 곱셈·나눗셈 중간 연산 |
-| Project #2 공식 테스트 | 64개 파일 적용·보존 |
+| 기능 | 동작 | 주요 코드 |
+| --- | --- | --- |
+| Alarm Clock | 깨어날 틱을 기준으로 대기 목록을 정렬한다. 대기 중인 스레드는 차단하고, 타이머 인터럽트에서 기한이 된 스레드를 깨운다. | [timer.c](src/devices/timer.c) |
+| 우선순위 스케줄링 | 유효 우선순위가 가장 높은 스레드를 선택한다. 동률이면 준비된 순서를 따르고 더 높은 우선순위의 스레드가 준비되면 선점한다. | [thread.c](src/threads/thread.c) |
+| Priority Donation | 잠금 대기 관계를 따라 우선순위를 전달한다. 잠금을 해제할 때는 남아 있는 기부 관계로 유효 우선순위를 다시 계산한다. | [synch.c](src/threads/synch.c), [thread.c](src/threads/thread.c) |
+| Priority Aging | `-aging`에서는 준비 상태로 대기한 틱마다 보너스를 1씩 더한다. 유효 우선순위는 최대 63이며 실행을 시작하면 보너스를 초기화한다. | [thread.c](src/threads/thread.c) |
+| BSD MLFQS | `nice`, `recent_cpu`, `load_avg`를 이용해 우선순위를 계산한다. 부호 있는 17.14 고정소수점과 곱셈 및 나눗셈의 64비트 중간값을 사용한다. | [fixed-point.h](src/threads/fixed-point.h) |
 
-Aging의 증가율과 실행 후 초기화는 명세의 기아 방지 목적을 충족하기 위한 구현 선택입니다. MLFQS에서는 직접 Priority 설정, Donation, Aging 보너스를 적용하지 않습니다. `-aging`과 `-mlfqs`가 함께 주어지면 옵션 순서와 관계없이 MLFQS 정책을 사용합니다.
+Aging의 증가율과 초기화 시점은 기아 방지를 위해 선택한 정책이다. `-mlfqs`에서는 수동 우선순위 설정, 기부, Aging 보너스를 사용하지 않는다. 두 옵션을 함께 주면 순서와 관계없이 MLFQS가 적용된다.
 
-## 소스와 Build/Test 경로
+## 문제 해결
 
-Pintos 소스는 `src/`에 있으며 내부 디렉터리와 Makefile 이름을 유지합니다.
+### 같은 틱에 깨어난 스레드의 실행 순서
 
-- Thread 기능 개발 및 테스트: `Project2/src/threads`
-- User Program 회귀 확인: `Project2/src/userprog`
-- Pintos 실행 도구: `Project2/src/utils`
-- 공식 Thread 테스트: `Project2/src/tests/threads`
+반복 대기를 제거한 뒤에도 `alarm-priority`가 실패했다. 타이머가 여러 스레드를 깨운 직후 준비 큐에서 다음 실행 대상을 선택하는 과정까지 추적했다. 준비된 스레드의 유효 우선순위를 비교하고, 인터럽트 처리 중에는 복귀 시점에 실행을 전환하도록 했다.
 
-Build는 해당 `src/threads` 또는 `src/userprog` 디렉터리의 Makefile을 진입점으로 사용합니다. 상위 `Project2/Makefile`의 기존 `check` 대상은 현재 없는 `Project2/tests`를 참조하므로 테스트 진입점으로 사용하지 않습니다.
+### MLFQS의 계산 순서
 
-로컬 실행 환경은 Ubuntu 22.04 WSL2, GCC 11.4.0, QEMU 6.2.0의 `qemu-system-i386`입니다. 32비트 컴파일·링크 환경과 Pintos 도구가 필요합니다. Repository 루트에서 다음과 같이 실행합니다.
+매 틱마다 실행 중인 일반 스레드의 `recent_cpu`를 증가시킨다. 매초 `load_avg`와 전체 일반 스레드의 `recent_cpu`를 순서대로 갱신하고, 4틱마다 우선순위를 다시 계산한다. 갱신 주기가 겹치는 경우의 연산 순서와 고정소수점 반올림 조건을 함께 검토했다.
 
-```sh
+## 검증 결과
+
+로컬 Ubuntu 22.04 WSL2, GCC 11.4.0, QEMU 6.2.0 환경에서 [공식 Threads 테스트](src/tests/threads) **29개 중 29개**를 통과했다. 아래 두 항목은 전체 테스트에 포함된다.
+
+| 테스트 | 초기 | 최종 |
+| --- | ---: | ---: |
+| Alarm Clock | 5/6 | 6/6 |
+| MLFQS | 2/9 | 9/9 |
+
+공식 테스트 관련 파일 64개를 유지했다. 별도 `priority-lifo` 시험에서는 스레드 16개의 실행 순서를 확인했다.
+
+## 빌드 및 테스트
+
+32비트 x86 빌드 환경과 QEMU, Pintos 도구가 준비된 Linux 환경에서 저장소 루트를 기준으로 실행한다.
+
+```bash
 export PATH="$PWD/Project2/src/utils:$PATH"
-cd Project2/src/threads
-make
-make -j1 check
+make -C Project2/src/threads
+make -C Project2/src/threads -j1 check
 ```
 
-MLFQS 자동 테스트는 공식 `Make.tests`의 480초 제한을 유지하고 순차 실행합니다. `TIMEOUT=120`으로 제한을 단축하지 않습니다.
+개별 결과는 `Project2/src/threads/build/results`에서 확인한다.
 
-```sh
+MLFQS 테스트는 [Make.tests](src/tests/threads/Make.tests)에 지정된 480초 제한을 유지하고 순차 실행한다. `Project2/Makefile`의 `check` 대상은 존재하지 않는 `Project2/tests`를 참조하므로 위 명령처럼 `src/threads`에서 실행한다.
+
+사용자 프로그램 회귀 테스트는 저장소 루트에서 다음과 같이 실행한다.
+
+```bash
 export PATH="$PWD/Project2/src/utils:$PATH"
-cd Project2/src/userprog
-make
-make -j4 check
+make -C Project2/src/examples
+make -C Project2/src/userprog
+make -C Project2/src/userprog -j4 check
 ```
